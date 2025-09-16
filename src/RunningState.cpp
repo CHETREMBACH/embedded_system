@@ -1,7 +1,8 @@
 #include "RunningState.hpp"
 #include "LoggerMacros.hpp"
 #include "GPIOInterface.hpp"
-#include <unistd.h>
+#include <thread>
+#include <chrono>
 
 void RunningState::on_enter() {
     LOG_FSM_INFO("RunningState: Entering running state");

@@ -76,15 +76,15 @@ void Logger::log(ModuleId module, LogLevel level, const std::string& message) {
     std::string formatted = format_message(module, level, message);
     
     if (console_enabled_) {
-        write_to_console(module, level, formatted);
+        write_to_console(formatted);
     }
     
     if (file_enabled_) {
-        write_to_file(module, level, formatted);
+        write_to_file(formatted);
     }
     
     if (syslog_enabled_) {
-        write_to_syslog(module, level, formatted);
+        write_to_syslog(formatted);
     }
 }
 
@@ -130,35 +130,22 @@ std::string Logger::format_message(ModuleId module, LogLevel level,
 }
 
 // Методы вывода
-void Logger::write_to_console(ModuleId module, LogLevel level, 
-                             const std::string& message) {
-    const char* color = "";
-    const char* reset = "\033[0m";
-    
-    switch (level) {
-        case LogLevel::DEBUG: color = "\033[36m"; break; // Cyan
-        case LogLevel::INFO: color = "\033[32m"; break;  // Green
-        case LogLevel::WARNING: color = "\033[33m"; break; // Yellow
-        case LogLevel::ERROR: color = "\033[31m"; break; // Red
-        case LogLevel::CRITICAL: color = "\033[35m"; break; // Magenta
-        default: color = "\033[0m"; break;
-    }
-    
-    std::cout << color << message << reset << std::endl;
+void Logger::write_to_console(const std::string& formatted_message) {
+    std::cout << formatted_message << std::endl;
 }
 
-void Logger::write_to_file(ModuleId module, LogLevel level,
-                          const std::string& message) {
+void Logger::write_to_file(const std::string& formatted_message) {
     std::lock_guard<std::mutex> lock(file_mutex_);
     std::ofstream file(log_filename_, std::ios::app);
     if (file.is_open()) {
-        file << message << std::endl;
+        file << formatted_message << std::endl;
     }
 }
 
-void Logger::write_to_syslog(ModuleId module, LogLevel level,
-                            const std::string& message) {
+void Logger::write_to_syslog(const std::string& formatted_message) {
     // TODO: Implement syslog integration
+    // Пока просто игнорируем, но параметр используется
+    (void)formatted_message; // Suppress unused parameter warning
 }
 
 // Управление выводом

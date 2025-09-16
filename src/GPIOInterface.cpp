@@ -1,7 +1,8 @@
 #include "GPIOInterface.hpp"
 #include "LoggerMacros.hpp"
 #include <gpiod.h>
-#include <unistd.h>
+#include <thread>
+#include <chrono>
 #include <string>
 
 const uint8_t GPIOPins::led_pins[GPIOPins::LED_COUNT] = {
@@ -72,9 +73,12 @@ void GPIOInterface::shutdown() {
             
             struct gpiod_line* line = gpiod_chip_get_line(chip_, pin);
             if (line) {
-                gpiod_line_set_value(line, 0);  // Выключаем светодиод
-                gpiod_line_release(line);
-                LOG_GPIO_DEBUG("GPIO " + std::to_string(pin) + " turned off");
+                // Сначала запрашиваем линию для записи
+                if (gpiod_line_request_output(line, "embedded_system", 0) >= 0) {
+                    gpiod_line_set_value(line, 0);  // Выключаем светодиод
+                    gpiod_line_release(line);
+                    LOG_GPIO_DEBUG("GPIO " + std::to_string(pin) + " turned off");
+                }
             }
         }
         
@@ -87,6 +91,11 @@ void GPIOInterface::shutdown() {
 }
 
 bool GPIOInterface::set_direction(uint8_t pin, uint8_t direction) {
+    if (!chip_) {
+        LOG_GPIO_WARNING("GPIO chip not initialized");
+        return false;
+    }
+    
     struct gpiod_line* line = gpiod_chip_get_line(chip_, pin);
     if (!line) {
         LOG_GPIO_ERROR("Failed to get GPIO line: " + std::to_string(pin));
@@ -122,6 +131,14 @@ bool GPIOInterface::write_pin(uint8_t pin, uint8_t value) {
         return false;
     }
     
+    // Запрашиваем линию перед записью
+    if (gpiod_line_request_output(line, "embedded_system", 0) < 0) {
+        LOG_GPIO_ERROR("Failed to request GPIO line: " + std::to_string(pin));
+        gpiod_line_release(line);
+        return false;
+    }
+    
+    // Записываем значение
     if (gpiod_line_set_value(line, value) < 0) {
         LOG_GPIO_ERROR("Failed to write GPIO value: " + std::to_string(pin));
         gpiod_line_release(line);
@@ -135,9 +152,21 @@ bool GPIOInterface::write_pin(uint8_t pin, uint8_t value) {
 }
 
 uint8_t GPIOInterface::read_pin(uint8_t pin) {
+    if (!chip_) {
+        LOG_GPIO_WARNING("GPIO chip not initialized");
+        return 0;
+    }
+    
     struct gpiod_line* line = gpiod_chip_get_line(chip_, pin);
     if (!line) {
         LOG_GPIO_ERROR("Failed to get GPIO line: " + std::to_string(pin));
+        return 0;
+    }
+    
+    // Запрашиваем линию как вход
+    if (gpiod_line_request_input(line, "embedded_system") < 0) {
+        LOG_GPIO_ERROR("Failed to request GPIO line as input: " + std::to_string(pin));
+        gpiod_line_release(line);
         return 0;
     }
     
@@ -157,7 +186,7 @@ void GPIOInterface::worker_function() {
     
     while (running_.load()) {
         // Здесь можно добавить опрос кнопок или других входов
-        usleep(100000); // 100ms
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
     
     LOG_GPIO_INFO("GPIO worker thread stopped");

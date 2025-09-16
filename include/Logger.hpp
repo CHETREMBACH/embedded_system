@@ -73,12 +73,10 @@ private:
     Logger(const Logger&) = delete;
     Logger& operator=(const Logger&) = delete;
     
-    void write_to_console(ModuleId module, LogLevel level, 
-                         const std::string& message);
-    void write_to_file(ModuleId module, LogLevel level,
-                      const std::string& message);
-    void write_to_syslog(ModuleId module, LogLevel level,
-                        const std::string& message);
+    // Обновленные методы - принимают только отформатированное сообщение
+    void write_to_console(const std::string& formatted_message);
+    void write_to_file(const std::string& formatted_message);
+    void write_to_syslog(const std::string& formatted_message);
     
     std::string format_message(ModuleId module, LogLevel level,
                               const std::string& message);

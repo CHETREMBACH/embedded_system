@@ -3,6 +3,8 @@
 #include "TimerManager.hpp"
 #include "GPIOInterface.hpp"
 #include "LoggerMacros.hpp"
+#include <thread>
+#include <chrono>
 
 SystemController::SystemController() : running_(false) {
     fsm_orchestrator_ = std::make_unique<FSMOrchestrator>();
@@ -17,7 +19,18 @@ SystemController::~SystemController() {
 bool SystemController::initialize() {
     LOG_MAIN_INFO("SystemController initializing");
     
-    // Инициализация компонентов
+    // Сначала устанавливаем callback'и в FSMOrchestrator
+    fsm_orchestrator_->set_gpio_command_callback([this](const GPIOCommand& cmd) {
+        LOG_FSM_DEBUG("Received GPIO command");
+        this->handle_gpio_command(cmd);
+    });
+    
+    fsm_orchestrator_->set_timer_command_callback([this](uint32_t timer_id, uint32_t interval_ms, bool periodic) {
+        LOG_FSM_DEBUG("Received Timer command");
+        this->handle_timer_command(timer_id, interval_ms, periodic);
+    });
+    
+    // Теперь инициализируем компоненты
     if (!gpio_interface_->init()) {
         LOG_MAIN_ERROR("GPIO initialization failed");
         return false;
@@ -32,17 +45,6 @@ bool SystemController::initialize() {
         LOG_MAIN_ERROR("FSM orchestrator initialization failed");
         return false;
     }
-    
-    // Устанавливаем callback'и для FSM orchestrator
-    fsm_orchestrator_->set_gpio_command_callback([this](const GPIOCommand& cmd) {
-        LOG_FSM_DEBUG("Received GPIO command");
-        this->handle_gpio_command(cmd);
-    });
-    
-    fsm_orchestrator_->set_timer_command_callback([this](uint32_t timer_id, uint32_t interval_ms, bool periodic) {
-        LOG_FSM_DEBUG("Received Timer command");
-        this->handle_timer_command(timer_id, interval_ms, periodic);
-    });
     
     running_.store(true);
     LOG_MAIN_INFO("SystemController initialized successfully");
@@ -64,7 +66,7 @@ void SystemController::run() {
     // Главный цикл обработки событий
     while (running_.load()) {
         // Здесь будет обработка событий из event bus
-        usleep(100000); // 100ms
+        std::this_thread::sleep_for(std::chrono::milliseconds(100)); // 100ms
     }
 }
 
